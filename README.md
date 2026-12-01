@@ -690,12 +690,30 @@ Gunakan akun demo setelah `migrate:fresh --seed`.
 git --version
 ```
 
+Jika `git` tidak dikenali di PowerShell, Laragon biasanya menyediakan Git di:
+
+```powershell
+$env:PATH = "C:\laragon\bin\git\cmd;$env:PATH"
+git --version
+```
+
+Atau pasang Git for Windows dari <https://git-scm.com/download/win> lalu buka terminal baru.
+
 ### 12.2 Inisialisasi repository (jika belum)
+
+> Di mesin ini repository sudah di-`git init`, branch sudah `main`, dan commit pertama sudah dibuat. Langkah ini hanya perlu diulang bila Anda menyalin proyek ke folder baru.
 
 ```powershell
 cd "C:\Users\Muhammad  Zirly\.gemini\antigravity\scratch\smart-campus-reporting"
 git init
 git branch -M main
+```
+
+Atur identitas commit (sekali saja, ganti dengan nama dan email Anda):
+
+```powershell
+git config user.name "Nama Anda"
+git config user.email "email@anda.com"
 ```
 
 ### 12.3 Periksa file yang akan masuk
