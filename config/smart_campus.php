@@ -9,8 +9,7 @@ return [
     ],
 
     'duplicate' => [
-        'threshold_confirmed' => (float) env('DUP_THRESHOLD_CONFIRMED', 0.85),
-        'threshold_suspected' => (float) env('DUP_THRESHOLD_SUSPECTED', 0.5),
+        'threshold_confirmed' => (float) env('DUP_THRESHOLD_CONFIRMED', 0.70),
         'max_candidates' => (int) env('DUP_MAX_CANDIDATES', 10),
         'cache_minutes' => 10,
         'pending_token_ttl_minutes' => 60,

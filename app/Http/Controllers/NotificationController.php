@@ -32,6 +32,10 @@ class NotificationController extends Controller
         $this->notifications->markRead($notification, $request->user());
 
         if ($notification->report_id) {
+            if ($request->user()->isPelapor() && in_array($notification->type, ['duplicate_detected', 'watched_report_resolved', 'watch_confirmed'], true)) {
+                return redirect()->route('reports.public.show', $notification->report_id);
+            }
+
             return redirect()->route(
                 $request->user()->isPelapor() ? 'pelapor.reports.show' : ($request->user()->isSarpras() ? 'sarpras.reports.show' : 'notifications.index'),
                 $notification->report_id,

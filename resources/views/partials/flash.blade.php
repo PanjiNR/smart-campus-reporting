@@ -12,13 +12,6 @@
     </div>
 @endif
 
-@if(session('info'))
-    <div class="alert alert-info mb-5">
-        <x-icon name="info" class="h-5 w-5 shrink-0" />
-        <p>{{ session('info') }}</p>
-    </div>
-@endif
-
 @if($errors->any())
     <div class="alert alert-error mb-5">
         <x-icon name="alert" class="h-5 w-5 shrink-0" />

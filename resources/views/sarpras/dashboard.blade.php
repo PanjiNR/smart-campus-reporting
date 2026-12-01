@@ -137,19 +137,6 @@
                     @endif
                 </div>
             </div>
-
-            <div class="card">
-                <div class="card-body text-sm text-slate-600">
-                    <h3 class="font-semibold text-slate-900">Alur kerja singkat</h3>
-                    <ol class="mt-3 space-y-2">
-                        <li>1. Tinjau laporan yang bertanda <strong>perlu tinjauan</strong>.</li>
-                        <li>2. Tetapkan prioritas saat status masih Pending.</li>
-                        <li>3. Ubah ke Diproses setelah prioritas lengkap.</li>
-                        <li>4. Setelah perbaikan, ubah ke Selesai.</li>
-                        <li>5. Pelapor mengirim feedback, laporan otomatis Closed.</li>
-                    </ol>
-                </div>
-            </div>
         </div>
     </div>
 </div>

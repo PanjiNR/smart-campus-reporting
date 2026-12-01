@@ -4,6 +4,11 @@
 @section('subtitle', $report->ticket_no . ' · ' . ($report->facility?->shortLabel() ?? '-'))
 
 @section('actions')
+    @if($report->needs_review)
+        <a href="{{ route('sarpras.review.show', $report) }}" class="btn-warning btn-sm">
+            <x-icon name="shield" class="h-4 w-4" /> Tinjau Duplikat
+        </a>
+    @endif
     <a href="{{ route('sarpras.reports.index') }}" class="btn-secondary btn-sm">
         <x-icon name="arrow-left" class="h-4 w-4" /> Kembali
     </a>
@@ -12,17 +17,6 @@
 @section('content')
 <div class="grid gap-6 xl:grid-cols-[1.65fr_1fr]">
     <div class="space-y-6">
-        @if($report->needs_review)
-            <div class="alert alert-warning">
-                <x-icon name="shield" class="h-5 w-5 shrink-0" />
-                <div class="flex-1">
-                    <p class="font-semibold">Laporan ini menunggu keputusan duplikat.</p>
-                    <p class="mt-0.5">Laporan tidak dapat dipindahkan ke Diproses sebelum tinjauan duplikat selesai.</p>
-                </div>
-                <a href="{{ route('sarpras.review.show', $report) }}" class="btn-warning btn-sm">Tinjau Sekarang</a>
-            </div>
-        @endif
-
         <div class="card overflow-hidden">
             <img src="{{ $report->photoUrl() }}" alt="Foto bukti {{ $report->ticket_no }}" class="max-h-[24rem] w-full object-cover">
             <div class="card-body space-y-5">

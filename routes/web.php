@@ -5,12 +5,16 @@ use App\Http\Controllers\CronController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\Pelapor;
+use App\Http\Controllers\PublicReportController;
 use App\Http\Controllers\ReportPhotoController;
 use App\Http\Controllers\Sarpras;
 use App\Http\Controllers\Superadmin;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', HomeController::class)->name('home');
+
+Route::get('/laporan', [PublicReportController::class, 'index'])->name('reports.public.index');
+Route::get('/laporan/{report}', [PublicReportController::class, 'show'])->name('reports.public.show');
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
@@ -36,10 +40,9 @@ Route::middleware('auth')->group(function () {
         Route::get('/reports/create', [Pelapor\ReportController::class, 'create'])->name('reports.create');
         Route::post('/reports', [Pelapor\ReportController::class, 'store'])->name('reports.store');
         Route::get('/reports/duplicate', [Pelapor\ReportController::class, 'duplicate'])->name('reports.duplicate');
-        Route::post('/reports/duplicate/confirm', [Pelapor\ReportController::class, 'confirm'])->name('reports.duplicate.confirm');
-        Route::post('/reports/duplicate/cancel', [Pelapor\ReportController::class, 'cancelDuplicate'])->name('reports.duplicate.cancel');
         Route::get('/reports/{report}', [Pelapor\ReportController::class, 'show'])->name('reports.show');
         Route::post('/reports/{report}/support', [Pelapor\ReportController::class, 'support'])->name('reports.support');
+        Route::post('/reports/{report}/subscribe', [Pelapor\ReportController::class, 'subscribe'])->name('reports.subscribe');
         Route::post('/reports/{report}/feedback', [Pelapor\ReportController::class, 'feedback'])->name('reports.feedback');
     });
 

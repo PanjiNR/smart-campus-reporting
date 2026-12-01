@@ -4,16 +4,13 @@ namespace App\Http\Controllers\Pelapor;
 
 use App\Enums\StatusLaporan;
 use App\Http\Controllers\Controller;
-use App\Http\Requests\ConfirmDuplicateRequest;
 use App\Http\Requests\FeedbackRequest;
 use App\Http\Requests\StoreReportRequest;
 use App\Http\Requests\SupportReportRequest;
 use App\Models\Report;
-use App\Models\ReportSupporter;
 use App\Services\ReportService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Validation\ValidationException;
 
 class ReportController extends Controller
 {
@@ -83,7 +80,7 @@ class ReportController extends Controller
     {
         $result = $this->reports->create($request->user(), $request->validated(), $request->file('photo'));
 
-        if (in_array($result->outcome, ['duplicate_confirmed', 'duplicate_suspected'], true)) {
+        if ($result->outcome === 'duplicate_confirmed') {
             session()->put('duplicate_result', [
                 'decision' => $result->check?->decision->value ?? $result->outcome,
                 'facility_id' => $request->integer('facility_id'),
@@ -91,8 +88,6 @@ class ReportController extends Controller
                 'candidate_ids' => $result->candidates?->pluck('id')->map(fn ($id) => (int) $id)->all() ?? [],
                 'confidence' => $result->check?->confidence ?? 0,
                 'reason' => $result->check?->reason,
-                'pending_token' => $result->pendingToken,
-                'needs_choice' => $result->outcome === 'duplicate_suspected',
             ]);
 
             return redirect()->route('pelapor.reports.duplicate');
@@ -103,7 +98,7 @@ class ReportController extends Controller
             ->with('success', $result->message ?? 'Laporan berhasil dibuat.');
     }
 
-    public function duplicate()
+    public function duplicate(Request $request)
     {
         $payload = session('duplicate_result');
 
@@ -118,68 +113,21 @@ class ReportController extends Controller
             ->get();
 
         $parent = isset($payload['parent_id']) ? Report::with('facility.location')->find($payload['parent_id']) : null;
+        $subscribed = $parent ? $this->reports->isSubscribed($parent, $request->user()) : false;
 
-        return view('pelapor.reports.duplicate', compact('payload', 'candidates', 'parent'));
+        return view('pelapor.reports.duplicate', compact('payload', 'candidates', 'parent', 'subscribed'));
     }
 
-    public function confirm(ConfirmDuplicateRequest $request)
+    public function subscribe(Request $request, Report $report)
     {
-        $payload = session('duplicate_result');
-        if (! is_array($payload)) {
-            return redirect()->route('pelapor.reports.create')
-                ->with('error', 'Sesi pemeriksaan duplikat sudah berakhir. Silakan buat laporan ulang.');
-        }
+        $created = $this->reports->subscribe($report, $request->user());
 
-        $data = $request->validated();
-        $token = $data['token'] ?? $payload['pending_token'] ?? null;
-        $action = $data['action'];
-
-        try {
-            if ($action === 'keep') {
-                if (! $token) {
-                    throw ValidationException::withMessages([
-                        'action' => 'Pilihan tetap kirim hanya tersedia untuk laporan dengan dugaan duplikat.',
-                    ]);
-                }
-
-                $result = $this->reports->confirmPending($request->user(), $token, 'keep');
-                session()->forget('duplicate_result');
-
-                return redirect()
-                    ->route('pelapor.reports.show', $result->report)
-                    ->with('success', 'Laporan tetap dikirim dan ditandai perlu tinjauan Petugas Sarpras.');
-            }
-
-            if ($token) {
-                $result = $this->reports->confirmPending(
-                    $request->user(),
-                    $token,
-                    'link',
-                    isset($data['parent_id']) ? (int) $data['parent_id'] : null,
-                );
-                $target = $result->parent;
-            } else {
-                $target = Report::findOrFail($data['parent_id'] ?? $payload['parent_id'] ?? 0);
-                abort_unless((int) $target->facility_id === (int) ($payload['facility_id'] ?? 0), 403);
-                $this->reports->addSupporter($target, $request->user(), 'Bergabung dari hasil pemeriksaan duplikat.');
-            }
-
-            session()->forget('duplicate_result');
-
-            return redirect()
-                ->route('pelapor.reports.show', $target)
-                ->with('success', 'Anda tercatat sebagai pendukung laporan induk. Notifikasi progres akan dikirim ke akun ini.');
-        } catch (ValidationException $exception) {
-            throw $exception;
-        }
-    }
-
-    public function cancelDuplicate()
-    {
-        session()->forget('duplicate_result');
-
-        return redirect()->route('pelapor.reports.create')
-            ->with('success', 'Pembuatan laporan dibatalkan.');
+        return back()->with(
+            'success',
+            $created
+                ? 'Anda akan diberi tahu saat laporan ini selesai ditangani.'
+                : 'Anda sudah terdaftar untuk menerima notifikasi laporan ini.',
+        );
     }
 
     public function show(Request $request, Report $report)

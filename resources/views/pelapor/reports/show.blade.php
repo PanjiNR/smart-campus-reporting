@@ -12,29 +12,6 @@
 @section('content')
 <div class="grid gap-6 xl:grid-cols-[1.65fr_1fr]">
     <div class="space-y-6">
-        @if($report->needs_review)
-            <div class="alert alert-warning">
-                <x-icon name="alert" class="h-5 w-5 shrink-0" />
-                <div>
-                    <p class="font-semibold">Laporan ini menunggu tinjauan duplikat.</p>
-                    <p class="mt-0.5">Petugas Sarpras akan memutuskan apakah laporan ini digabung ke laporan induk atau diproses terpisah.</p>
-                </div>
-            </div>
-        @endif
-
-        @if($report->status === \App\Enums\StatusLaporan::Digabung && $report->parent)
-            <div class="alert alert-info">
-                <x-icon name="merge" class="h-5 w-5 shrink-0" />
-                <div>
-                    <p class="font-semibold">Laporan ini digabung ke {{ $report->parent->ticket_no }}.</p>
-                    <p class="mt-0.5">
-                        <a href="{{ route('pelapor.reports.show', $report->parent) }}" class="font-semibold underline">Buka laporan induk</a>
-                        untuk memantau progres perbaikan.
-                    </p>
-                </div>
-            </div>
-        @endif
-
         <div class="card overflow-hidden">
             <div class="relative">
                 <img src="{{ $report->photoUrl() }}" alt="Foto bukti {{ $report->ticket_no }}" class="max-h-[26rem] w-full object-cover">
@@ -82,6 +59,14 @@
                         <dt class="text-xs font-semibold uppercase tracking-wide text-slate-400">Pemeriksaan AI</dt>
                         <dd class="mt-0.5 text-sm text-slate-700">{{ $report->ai_check_status?->label() ?? '—' }}</dd>
                     </div>
+                    @if($report->parent)
+                        <div>
+                            <dt class="text-xs font-semibold uppercase tracking-wide text-slate-400">Laporan induk</dt>
+                            <dd class="mt-0.5 text-sm">
+                                <a href="{{ route('pelapor.reports.show', $report->parent) }}" class="font-semibold text-indigo-600 hover:underline">{{ $report->parent->ticket_no }}</a>
+                            </dd>
+                        </div>
+                    @endif
                 </dl>
             </div>
         </div>
@@ -153,7 +138,7 @@
                         @csrf
                         <div>
                             <label for="note" class="label">Catatan (opsional)</label>
-                            <textarea id="note" name="note" rows="2" maxlength="500" class="input" placeholder="Contoh: saya juga melihat kerusakan yang sama di titik berbeda."></textarea>
+                            <textarea id="note" name="note" rows="2" maxlength="500" class="input" placeholder="Catatan (opsional)"></textarea>
                         </div>
                         <button type="submit" class="btn-primary w-full">Saya juga mengalami ini</button>
                     </form>
@@ -197,7 +182,7 @@
                         </fieldset>
                         <div>
                             <label for="review" class="label">Ulasan (opsional)</label>
-                            <textarea id="review" name="review" rows="3" maxlength="2000" class="input" placeholder="Bagaimana kualitas perbaikannya?"></textarea>
+                            <textarea id="review" name="review" rows="3" maxlength="2000" class="input" placeholder="Ulasan perbaikan (opsional)"></textarea>
                         </div>
                         <button type="submit" class="btn-success w-full">Kirim Feedback &amp; Tutup Laporan</button>
                     </form>

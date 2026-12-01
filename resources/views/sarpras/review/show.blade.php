@@ -11,20 +11,6 @@
 
 @section('content')
 <div class="mx-auto max-w-5xl space-y-6">
-    <div class="card border-amber-200">
-        <div class="card-body flex flex-wrap items-center gap-4">
-            <span class="grid h-11 w-11 place-items-center rounded-xl bg-amber-100 text-amber-700">
-                <x-icon name="shield" class="h-5 w-5" />
-            </span>
-            <div class="min-w-0 flex-1">
-                <p class="text-sm font-bold text-slate-900">Putuskan apakah dua laporan ini membahas kerusakan yang sama.</p>
-                <p class="mt-0.5 text-xs text-slate-500">
-                    Gabungkan bila objek, jenis kerusakan, dan lokasi sama. Nyatakan bukan duplikat bila gejala atau objeknya berbeda.
-                </p>
-            </div>
-        </div>
-    </div>
-
     <div class="grid gap-5 lg:grid-cols-2">
         <div class="card ring-2 ring-amber-300">
             <div class="card-header bg-amber-50/70">
@@ -81,7 +67,7 @@
     @if($report->duplicateChecks->isNotEmpty())
         <div class="card">
             <div class="card-header">
-                <h2 class="font-semibold text-slate-900">Hasil pemeriksaan sistem</h2>
+                <h2 class="font-semibold text-slate-900">Hasil pemeriksaan AI</h2>
             </div>
             <div class="card-body space-y-3">
                 @foreach($report->duplicateChecks as $check)
@@ -111,8 +97,7 @@
                 <div>
                     <label for="note" class="label">Catatan keputusan</label>
                     <textarea id="note" name="note" rows="3" maxlength="1000" class="input"
-                              placeholder="Contoh: objek dan gejala sama, digabung ke laporan induk."></textarea>
-                    <p class="mt-1 text-xs text-slate-400">Catatan masuk ke riwayat status dan dapat dibaca pelapor.</p>
+                              placeholder="Catatan keputusan (opsional)"></textarea>
                 </div>
 
                 <div class="grid gap-3 sm:grid-cols-2">

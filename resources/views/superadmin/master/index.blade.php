@@ -5,11 +5,6 @@
 
 @section('content')
 <div class="space-y-6">
-    <div class="alert alert-info">
-        <x-icon name="info" class="h-5 w-5 shrink-0" />
-        <p>Data master dipakai saat pelapor memilih fasilitas. Nonaktifkan fasilitas yang sudah tidak dipakai agar riwayat laporan tetap utuh.</p>
-    </div>
-
     <div class="grid gap-6 xl:grid-cols-2">
         <div class="card">
             <div class="card-header">

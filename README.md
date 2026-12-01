@@ -1,6 +1,6 @@
 # Smart Campus Reporting
 
-Aplikasi pelaporan kerusakan fasilitas kampus dengan **deteksi duplikat berlapis** (hash foto, pelapor, dan Gemini AI), **tinjauan manusia oleh Petugas Sarpras**, serta **tiga peran** pengguna: Pelapor, Sarpras, dan Superadmin.
+Aplikasi pelaporan kerusakan fasilitas kampus dengan **deteksi duplikat berbasis makna (Gemini AI)**, **katalog laporan publik** untuk pemeriksaan awal, **notifikasi saat laporan selesai**, serta **tiga peran** pengguna: Pelapor, Sarpras, dan Superadmin.
 
 Dibangun dengan **Laravel 13 + Blade + Tailwind CSS 4 + Chart.js**, disiapkan untuk berjalan di **localhost memakai SQLite**, lalu dideploy ke **Vercel** dengan **Supabase PostgreSQL + Supabase Storage** dan **Gemini API**.
 
@@ -36,11 +36,12 @@ Dibangun dengan **Laravel 13 + Blade + Tailwind CSS 4 + Chart.js**, disiapkan un
 - Melihat dashboard ringkasan: laporan aktif, selesai, digabung, dukungan.
 - Membuat laporan dengan **foto bukti wajib**, detail lokasi, dan deskripsi.
 - Mendapat **idempotency key** agar klik ganda tidak membuat laporan ganda.
+- Melihat katalog **Laporan Publik** (tanpa identitas pelapor dan tanpa foto) untuk memeriksa laporan serupa sebelum mengirim.
 - Melihat hasil pemeriksaan duplikat:
-  - **Duplikat terkonfirmasi** → tidak membuat tiket baru, pelapor diarahkan menjadi pendukung laporan induk.
-  - **Dugaan duplikat** → pelapor memilih *gabung sebagai pendukung* atau *tetap kirim laporan baru* (ditandai perlu tinjauan).
+  - **Duplikat** → tidak membuat tiket baru, pelapor diberi notifikasi dan dapat meminta notifikasi saat laporan induk selesai.
+  - **Unik** → tiket baru dibuat seperti biasa.
 - Menjadi pendukung laporan lain yang sama.
-- Menerima notifikasi in-app.
+- Menerima notifikasi in-app, termasuk saat laporan yang dipantau selesai.
 - Memberi **rating 1–5 + ulasan** setelah laporan berstatus Selesai; laporan otomatis menjadi Closed.
 - Melihat riwayat status lengkap.
 
@@ -49,7 +50,7 @@ Dibangun dengan **Laravel 13 + Blade + Tailwind CSS 4 + Chart.js**, disiapkan un
 - Melihat dan memfilter semua laporan.
 - Menetapkan prioritas (hanya saat Pending).
 - Mengubah status sesuai state machine: Pending → Diproses → Selesai → Closed.
-- **Antrean tinjauan duplikat**: membandingkan laporan baru dengan laporan induk, lalu memilih **Gabungkan** atau **Bukan Duplikat**.
+- **Antrean tinjauan duplikat** (cadangan bila cek AI gagal): membandingkan laporan baru dengan laporan induk, lalu memilih **Gabungkan** atau **Bukan Duplikat**.
 - Melihat pendukung, jejak pemeriksaan AI, dan feedback pelapor.
 
 ### Superadmin
@@ -114,28 +115,28 @@ Aturan tambahan:
 - `Closed` **hanya** otomatis setelah pelapor asli mengirim feedback.
 - Laporan `Digabung` tidak dihitung sebagai laporan aktif.
 
-### Deteksi duplikat berlapis
+### Deteksi duplikat berbasis AI
 
 Kandidat: laporan dengan **fasilitas yang sama**, status `pending` atau `diproses`, maksimal **10** laporan terbaru.
 
-Urutan pemeriksaan:
+Pemeriksaan **sepenuhnya** memakai Gemini dan menilai **makna/parafrase**, bukan kesamaan kata, hash foto, atau kesamaan akun pelapor.
 
 1. **Tidak ada kandidat** → `UNIK`, AI dilewati (`ai_check_status = dilewati`).
-2. **SHA-256 foto identik** → `DUPLIKAT_TERKONFIRMASI`, confidence `1.0`, tanpa AI.
-3. **Pelapor sudah punya laporan aktif** di fasilitas itu → `DUPLIKAT_TERKONFIRMASI`.
-4. **Pelapor sudah menjadi pendukung** laporan aktif di fasilitas itu → `DUPLIKAT_TERKONFIRMASI`.
-5. **Cache 10 menit** berdasarkan hash permintaan → memakai hasil sebelumnya.
-6. **Gemini** menilai deskripsi:
-   - `duplicate` + confidence ≥ `0.85` → `DUPLIKAT_TERKONFIRMASI`
-   - `duplicate`/`possible_duplicate` + confidence ≥ `0.5` → `DUPLIKAT_DUGAAN`
-   - selain itu → `UNIK`
-7. **AI gagal / API key kosong / timeout** → `CEK_AI_GAGAL` (fail-open). Laporan tetap disimpan dan dijadwalkan cek ulang (maksimal 3 kali).
+2. **Gemini** membandingkan laporan baru dengan kandidat:
+   - `duplicate` atau `possible_duplicate` dengan confidence ≥ `0.70` → `DUPLIKAT_TERKONFIRMASI`.
+   - Selain itu → `UNIK`.
+3. **Duplikat** → laporan baru **ditolak** (tidak membuat tiket), pelapor menerima notifikasi berisi tiket laporan induk dan dapat berlangganan notifikasi saat laporan itu selesai.
+4. **AI gagal / API key kosong / timeout** → `CEK_AI_GAGAL` (fail-open). Laporan tetap disimpan dan dijadwalkan cek ulang (maksimal 3 kali). Bila cek ulang menemukan duplikat, laporan masuk antrean tinjauan Sarpras sebagai cadangan.
+
+Contoh parafrase yang dikenali sebagai duplikat:
+
+- "Tiga lampu PJU di pertigaan padam dua malam."
+- "Dua hari lampu jalan di pertigaan tidak menyala, jalan jadi gelap."
 
 Ambang dapat diubah lewat `.env`:
 
 ```env
-DUP_THRESHOLD_CONFIRMED=0.85
-DUP_THRESHOLD_SUSPECTED=0.5
+DUP_THRESHOLD_CONFIRMED=0.70
 DUP_MAX_CANDIDATES=10
 ```
 

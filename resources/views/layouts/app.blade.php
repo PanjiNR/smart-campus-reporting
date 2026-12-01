@@ -66,6 +66,10 @@
                 </a>
             @endif
 
+            <a href="{{ route('reports.public.index') }}" class="nav-link {{ request()->routeIs('reports.public.*') ? 'nav-link-active' : '' }}">
+                <x-icon name="list" /> Laporan Publik
+            </a>
+
             <a href="{{ route('notifications.index') }}" class="nav-link {{ request()->routeIs('notifications.*') ? 'nav-link-active' : '' }}">
                 <x-icon name="bell" /> Notifikasi
                 @if($user && $user->appNotifications()->whereNull('read_at')->count() > 0)
@@ -123,7 +127,7 @@
         </main>
 
         <footer class="border-t border-slate-200 px-6 py-4 text-center text-xs text-slate-400">
-            {{ config('app.name') }} &middot; Laporan fasilitas kampus dengan deteksi duplikat berbantuan AI &middot; {{ now()->format('Y') }}
+            {{ config('app.name') }} &middot; {{ now()->format('Y') }}
         </footer>
     </div>
 </div>

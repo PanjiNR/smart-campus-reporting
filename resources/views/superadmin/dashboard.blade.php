@@ -75,7 +75,7 @@
     <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         @foreach([
             ['Dugaan Duplikat', $stats['suspected'], 'Perlu tinjauan manusia'],
-            ['Cek AI Gagal', $stats['ai_failed'], 'Fail-open, tetap diproses'],
+            ['Cek AI Gagal', $stats['ai_failed'], 'Pemeriksaan tidak selesai'],
             ['Pendukung', $stats['supporters'], 'Total dukungan tercatat'],
             ['Akurasi Tinjauan', $stats['review_accuracy'] !== null ? $stats['review_accuracy'].'%' : '—', 'Digabung / total tinjauan'],
             ['Rata-rata Penyelesaian', $stats['avg_completion_hours'] !== null ? $stats['avg_completion_hours'].' jam' : '—', 'Dari dibuat sampai selesai'],

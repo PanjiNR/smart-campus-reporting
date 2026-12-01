@@ -73,6 +73,11 @@ class Report extends Model
         return $this->hasMany(ReportSupporter::class);
     }
 
+    public function subscriptions(): HasMany
+    {
+        return $this->hasMany(ReportSubscription::class);
+    }
+
     public function duplicateChecks(): HasMany
     {
         return $this->hasMany(DuplicateCheck::class);

@@ -11,6 +11,7 @@ use App\Models\Feedback;
 use App\Models\Priority;
 use App\Models\Report;
 use App\Models\ReportStatusLog;
+use App\Models\ReportSubscription;
 use App\Models\ReportSupporter;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
@@ -86,7 +87,7 @@ class ReportService
         $photoHash = hash_file('sha256', $photo->getRealPath());
 
         try {
-            $check = $this->duplicates->check($reporter, $facility, $description, $photoHash);
+            $check = $this->duplicates->check($reporter, $facility, $description);
         } catch (Throwable $exception) {
             Storage::disk($disk)->delete($pendingPath);
             throw $exception;
@@ -95,39 +96,25 @@ class ReportService
         if ($check->isConfirmed()) {
             Storage::disk($disk)->delete($pendingPath);
 
+            $parent = $check->matchedReport ?? $check->candidates->first();
+
+            if ($parent) {
+                $this->notifications->create(
+                    $reporter,
+                    'duplicate_detected',
+                    "Laporan serupa sudah ada: {$parent->ticket_no}",
+                    "Laporan Anda tidak dibuat karena sudah ada laporan aktif yang membahas kerusakan yang sama. Anda dapat memantau laporan tersebut dan meminta notifikasi saat selesai.",
+                    $parent,
+                    status: 'sent',
+                );
+            }
+
             return new CreateReportResult(
                 outcome: 'duplicate_confirmed',
-                parent: $check->matchedReport ?? $check->candidates->first(),
+                parent: $parent,
                 check: $check,
                 candidates: $check->candidates,
                 message: 'Laporan ini terdeteksi sebagai duplikat dari laporan yang sudah ada.',
-            );
-        }
-
-        if ($check->isSuspected()) {
-            $token = Str::random(48);
-            session()->put('pending_report_'.$token, [
-                'user_id' => $reporter->id,
-                'expires_at' => now()->addMinutes((int) config('smart_campus.duplicate.pending_token_ttl_minutes', 60))->timestamp,
-                'facility_id' => $facility->id,
-                'location_detail' => $locationDetail,
-                'description' => $description,
-                'photo_path' => $pendingPath,
-                'photo_sha256' => $photoHash,
-                'idempotency_key' => $idempotencyKey,
-                'check_id' => $check->checkId,
-                'candidate_ids' => $check->candidateIds,
-                'matched_report_id' => $check->matchedReport?->id,
-                'ai_check_status' => StatusCekAI::Selesai->value,
-            ]);
-
-            return new CreateReportResult(
-                outcome: 'duplicate_suspected',
-                parent: $check->matchedReport,
-                check: $check,
-                pendingToken: $token,
-                candidates: $check->candidates,
-                message: 'Kami menemukan laporan yang mirip. Pilih tindakan yang sesuai.',
             );
         }
 
@@ -147,70 +134,6 @@ class ReportService
         return CreateReportResult::saved($report, $check);
     }
 
-    public function confirmPending(User $user, string $token, string $action, ?int $parentId = null): CreateReportResult
-    {
-        $key = 'pending_report_'.$token;
-        $payload = session()->get($key);
-
-        if (! is_array($payload) || ($payload['user_id'] ?? null) !== $user->id) {
-            throw ValidationException::withMessages(['token' => 'Sesi pemeriksaan duplikat tidak valid atau sudah kedaluwarsa.']);
-        }
-
-        if (($payload['expires_at'] ?? 0) < now()->timestamp) {
-            session()->forget($key);
-            Storage::disk(config('filesystems.default'))->delete($payload['photo_path'] ?? '');
-
-            throw ValidationException::withMessages(['token' => 'Pemeriksaan duplikat sudah kedaluwarsa. Silakan buat laporan ulang.']);
-        }
-
-        $parent = $payload['matched_report_id'] ? Report::find($payload['matched_report_id']) : null;
-
-        if ($action === 'link') {
-            $target = $parentId ? Report::find($parentId) : $parent;
-            if (! $target) {
-                throw ValidationException::withMessages(['parent_id' => 'Laporan induk tidak ditemukan.']);
-            }
-
-            $this->addSupporter($target, $user, 'Bergabung dari hasil pemeriksaan duplikat.');
-            session()->forget($key);
-            Storage::disk(config('filesystems.default'))->delete($payload['photo_path']);
-
-            return new CreateReportResult(
-                outcome: 'linked',
-                parent: $target,
-                message: 'Anda tercatat sebagai pendukung laporan induk.',
-            );
-        }
-
-        if ($action !== 'keep') {
-            throw ValidationException::withMessages(['action' => 'Pilihan tindakan tidak sah.']);
-        }
-
-        $facility = Facility::findOrFail($payload['facility_id']);
-        $report = $this->persist(
-            reporter: $user,
-            facility: $facility,
-            locationDetail: $payload['location_detail'],
-            description: $payload['description'],
-            pendingPath: $payload['photo_path'],
-            photoHash: $payload['photo_sha256'],
-            idempotencyKey: $payload['idempotency_key'],
-            checkId: $payload['check_id'] ?? null,
-            candidateIds: $payload['candidate_ids'] ?? [],
-            aiStatus: StatusCekAI::tryFrom($payload['ai_check_status'] ?? 'selesai') ?? StatusCekAI::Selesai,
-            needsReview: true,
-            suspectedParentId: $parent?->id ?? ($payload['matched_report_id'] ?? null),
-        );
-
-        session()->forget($key);
-
-        return CreateReportResult::saved($report, new DuplicateCheckResult(
-            decision: HasilCek::DUPLIKAT_DUGAAN,
-            candidates: collect(),
-            reason: 'Pelapor memilih tetap mengirim; laporan ditandai perlu tinjauan.',
-        ));
-    }
-
     /**
      * Menyimpan laporan dalam transaksi dengan kunci per fasilitas (aman balapan).
      */
@@ -225,8 +148,6 @@ class ReportService
         ?int $checkId,
         array $candidateIds,
         StatusCekAI $aiStatus,
-        bool $needsReview = false,
-        ?int $suspectedParentId = null,
     ): Report {
         $disk = config('filesystems.default');
 
@@ -239,31 +160,12 @@ class ReportService
             $photoHash,
             $idempotencyKey,
             $checkId,
-            $candidateIds,
             $aiStatus,
-            $needsReview,
-            $suspectedParentId,
             $disk,
         ) {
             // Kunci per fasilitas. Di PostgreSQL memakai pg_advisory_xact_lock; SQLite
             // menserialisasi penulisan sehingga lock baris ini tetap menjaga konsistensi.
             Facility::whereKey($facility->id)->lockForUpdate()->first();
-
-            $currentIds = Report::query()
-                ->active()
-                ->forFacility($facility->id)
-                ->pluck('id')
-                ->map(fn ($id) => (int) $id)
-                ->all();
-
-            $newIds = array_values(array_diff($currentIds, array_map('intval', $candidateIds)));
-
-            if ($newIds !== [] && ! $needsReview) {
-                // Ada laporan baru sejak snapshot pemeriksaan: simpan dengan tanda tinjauan
-                // dan laporan baru terbaru sebagai calon induk. Sarpras yang memutuskan.
-                $needsReview = true;
-                $suspectedParentId = max($newIds);
-            }
 
             $extension = pathinfo($pendingPath, PATHINFO_EXTENSION) ?: 'jpg';
             $finalPath = 'reports/'.now()->format('Y/m').'/'.Str::uuid().'.'.$extension;
@@ -286,8 +188,8 @@ class ReportService
                 'idempotency_key' => $idempotencyKey,
                 'ai_check_status' => $aiStatus,
                 'ai_retry_count' => 0,
-                'needs_review' => $needsReview,
-                'suspected_parent_id' => $suspectedParentId,
+                'needs_review' => false,
+                'suspected_parent_id' => null,
             ]);
 
             ReportStatusLog::create([
@@ -295,9 +197,7 @@ class ReportService
                 'from_status' => null,
                 'to_status' => StatusLaporan::Pending,
                 'changed_by' => $reporter->id,
-                'note' => $needsReview
-                    ? 'Laporan dibuat dan ditandai perlu tinjauan duplikat.'
-                    : 'Laporan dibuat.',
+                'note' => 'Laporan dibuat.',
                 'created_at' => now(),
             ]);
 
@@ -314,15 +214,11 @@ class ReportService
                 status: 'sent',
             );
 
-            $sarprasBody = $needsReview
-                ? "Laporan {$report->ticket_no} masuk dan bertanda PERLU TINJAUAN karena diduga duplikat."
-                : "Laporan baru {$report->ticket_no} masuk pada fasilitas {$facility->shortLabel()}.";
-
             $this->notifications->toRole(
                 RoleNama::Sarpras,
-                $needsReview ? 'report_needs_review' : 'report_new',
-                $needsReview ? 'Laporan perlu ditinjau' : 'Laporan baru masuk',
-                $sarprasBody,
+                'report_new',
+                'Laporan baru masuk',
+                "Laporan baru {$report->ticket_no} masuk pada fasilitas {$facility->shortLabel()}.",
                 $report,
             );
 
@@ -467,6 +363,10 @@ class ReportService
 
             $this->notifications->notifyStatusChanged($locked, $from, $next, $actor);
 
+            if ($next === StatusLaporan::Selesai) {
+                $this->notifyWatchers($locked);
+            }
+
             return $locked->fresh(['facility.location', 'reporter', 'priority']);
         });
     }
@@ -581,6 +481,83 @@ class ReportService
         });
     }
 
+    public function subscribe(Report $report, User $user): bool
+    {
+        return DB::transaction(function () use ($report, $user) {
+            $locked = Report::whereKey($report->id)->lockForUpdate()->firstOrFail();
+
+            if (! $locked->status->isActive()) {
+                throw ValidationException::withMessages([
+                    'subscribe' => 'Laporan ini sudah selesai. Pantauan notifikasi hanya tersedia untuk laporan aktif.',
+                ]);
+            }
+
+            if ($locked->reporter_id === $user->id) {
+                throw ValidationException::withMessages([
+                    'subscribe' => 'Anda adalah pelapor laporan ini dan otomatis menerima notifikasi status.',
+                ]);
+            }
+
+            $subscription = ReportSubscription::firstOrCreate(
+                ['report_id' => $locked->id, 'user_id' => $user->id],
+                ['created_at' => now()],
+            );
+
+            if ($subscription->wasRecentlyCreated) {
+                $this->notifications->create(
+                    $user,
+                    'watch_confirmed',
+                    "Pemantauan {$locked->ticket_no} aktif",
+                    "Kami akan memberi tahu Anda saat laporan {$locked->ticket_no} selesai ditangani.",
+                    $locked,
+                    status: 'sent',
+                );
+            }
+
+            return $subscription->wasRecentlyCreated;
+        });
+    }
+
+    public function isSubscribed(Report $report, User $user): bool
+    {
+        return ReportSubscription::query()
+            ->where('report_id', $report->id)
+            ->where('user_id', $user->id)
+            ->exists();
+    }
+
+    private function notifyWatchers(Report $report): void
+    {
+        $subscriptions = ReportSubscription::query()
+            ->with('user')
+            ->where('report_id', $report->id)
+            ->whereNull('notified_at')
+            ->get();
+
+        $ids = [];
+
+        foreach ($subscriptions as $subscription) {
+            if (! $subscription->user || ! $subscription->user->is_active) {
+                continue;
+            }
+
+            $this->notifications->create(
+                $subscription->user,
+                'watched_report_resolved',
+                "Laporan {$report->ticket_no} sudah selesai",
+                "Laporan yang Anda pantau, {$report->ticket_no}, sudah selesai ditangani. Terima kasih telah menunggu.",
+                $report,
+                status: 'sent',
+            );
+
+            $ids[] = $subscription->id;
+        }
+
+        if ($ids !== []) {
+            ReportSubscription::whereIn('id', $ids)->update(['notified_at' => now()]);
+        }
+    }
+
     public function submitFeedback(Report $report, User $user, int $rating, ?string $review = null): Feedback
     {
         return DB::transaction(function () use ($report, $user, $rating, $review) {
@@ -659,7 +636,6 @@ class ReportService
                 reporter: $report->reporter,
                 facility: $report->facility,
                 description: $report->description,
-                photoHash: $report->photo_sha256,
                 excludeReportId: $report->id,
             );
 
