@@ -312,7 +312,7 @@ DEMO_PASSWORD=Password123!
 
 ```env
 GEMINI_API_KEY=isi_api_key_anda
-GEMINI_MODEL=gemini-2.5-flash
+GEMINI_MODEL=gemini-3.5-flash-lite
 GEMINI_TIMEOUT_SECONDS=8
 ```
 
@@ -900,7 +900,7 @@ Di **Settings → Environment Variables**, tambahkan (Production + Preview sesua
 | `SUPABASE_S3_REGION` | region proyek |
 | `SUPABASE_S3_BUCKET` | `laporan-foto` |
 | `GEMINI_API_KEY` | API key Gemini |
-| `GEMINI_MODEL` | `gemini-2.5-flash` |
+| `GEMINI_MODEL` | `gemini-3.5-flash-lite` |
 | `DUP_THRESHOLD_CONFIRMED` | `0.85` |
 | `DUP_THRESHOLD_SUSPECTED` | `0.5` |
 | `CRON_SECRET` | string acak panjang |

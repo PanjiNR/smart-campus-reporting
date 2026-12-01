@@ -23,7 +23,7 @@ class GeminiClient
             throw new GeminiException('GEMINI_API_KEY belum diisi. Pemeriksaan AI dilewati (fail-open).');
         }
 
-        $model = (string) config('smart_campus.gemini.model', 'gemini-2.5-flash');
+        $model = (string) config('smart_campus.gemini.model', 'gemini-3.5-flash-lite');
         $timeout = max(1, (int) config('smart_campus.gemini.timeout_seconds', 8));
         $started = microtime(true);
 
