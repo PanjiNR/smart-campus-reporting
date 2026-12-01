@@ -1,0 +1,16 @@
+name: Smart Campus Cron Runner
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+jobs:
+  run-cron:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Call internal cron endpoint
+        run: |
+          curl --fail --silent --show-error \
+            -X GET "${{ secrets.APP_URL }}/internal/cron/run" \
+            -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}"
