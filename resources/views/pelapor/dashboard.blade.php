@@ -1,101 +1,110 @@
-<x-app-layout>
-    <div class="py-8 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+@extends('layouts.app')
 
-        <!-- Header & Tombol Buat Laporan -->
-        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-white p-6 rounded-xl shadow-sm border border-gray-100">
+@section('title', 'Dashboard Pelapor')
+@section('subtitle', 'Ringkasan laporan dan dukungan Anda di ' . config('app.name'))
+
+@section('actions')
+    <a href="{{ route('pelapor.reports.create') }}" class="btn-primary btn-sm">
+        <x-icon name="plus" class="h-4 w-4" /> Buat Laporan
+    </a>
+@endsection
+
+@section('content')
+<div class="space-y-6">
+    <div class="rounded-3xl bg-gradient-to-r from-indigo-600 via-indigo-600 to-sky-500 px-6 py-7 text-white shadow-lg shadow-indigo-200">
+        <div class="flex flex-wrap items-center justify-between gap-5">
             <div>
-                <h1 class="text-2xl font-bold text-gray-800">
-                    Halo, Test 👋
-                </h1>
-                <p class="text-sm text-gray-500 mt-1">
-                    Pantau status perbaikan fasilitas Kampus UPI di Cibiru atau buat laporan kerusakan baru.
+                <p class="text-xs font-semibold uppercase tracking-[0.18em] text-indigo-100">Selamat datang kembali</p>
+                <h2 class="mt-1 text-2xl font-black">{{ $user->name }}</h2>
+                <p class="mt-1 text-sm text-indigo-100">
+                    @if($active > 0)
+                        Anda memiliki {{ $active }} laporan aktif yang sedang ditangani.
+                    @else
+                        Tidak ada laporan aktif. Laporkan kerusakan agar segera ditangani.
+                    @endif
                 </p>
             </div>
-            <a href="{{ route('reports.create') }}" class="inline-flex items-center justify-center px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-lg shadow-sm transition">
-                + Buat Laporan Baru
-            </a>
-        </div>
-
-        <!-- 4 Kartu Ringkasan Statistik -->
-        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <div class="bg-white p-5 rounded-xl shadow-sm border border-gray-100">
-                <p class="text-xs font-medium text-gray-500 uppercase">Total Laporan</p>
-                <p class="text-3xl font-bold text-gray-800 mt-2">{{ $stats['total'] }}</p>
-            </div>
-            <div class="bg-white p-5 rounded-xl shadow-sm border border-gray-100">
-                <p class="text-xs font-medium text-amber-600 uppercase">Menunggu (Pending)</p>
-                <p class="text-3xl font-bold text-amber-600 mt-2">{{ $stats['pending'] }}</p>
-            </div>
-            <div class="bg-white p-5 rounded-xl shadow-sm border border-gray-100">
-                <p class="text-xs font-medium text-blue-600 uppercase">Sedang Diproses</p>
-                <p class="text-3xl font-bold text-blue-600 mt-2">{{ $stats['diproses'] }}</p>
-            </div>
-            <div class="bg-white p-5 rounded-xl shadow-sm border border-gray-100">
-                <p class="text-xs font-medium text-emerald-600 uppercase">Selesai / Closed</p>
-                <p class="text-3xl font-bold text-emerald-600 mt-2">{{ $stats['selesai'] }}</p>
+            <div class="flex gap-3">
+                <div class="rounded-2xl bg-white/10 px-5 py-3 text-center backdrop-blur">
+                    <p class="text-2xl font-black">{{ $total }}</p>
+                    <p class="text-[11px] uppercase tracking-wide text-indigo-100">Laporan</p>
+                </div>
+                <div class="rounded-2xl bg-white/10 px-5 py-3 text-center backdrop-blur">
+                    <p class="text-2xl font-black">{{ $supported }}</p>
+                    <p class="text-[11px] uppercase tracking-wide text-indigo-100">Dukungan</p>
+                </div>
             </div>
         </div>
+    </div>
 
-        <!-- Tabel Riwayat Laporan Terbaru -->
-        <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
-            <div class="p-6 border-b border-gray-100 flex items-center justify-between">
-                <h2 class="text-lg font-semibold text-gray-800">Laporan Terbaru Anda</h2>
-                <a href="#" class="text-sm font-medium text-blue-600 hover:underline">Lihat Semua →</a>
+    <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        @foreach([
+            ['Laporan Aktif', $active, 'Sedang pending atau diproses', 'clock', 'bg-amber-100 text-amber-700'],
+            ['Selesai / Closed', $resolved, 'Sudah ditangani Sarpras', 'check', 'bg-emerald-100 text-emerald-700'],
+            ['Digabung', $merged, 'Menjadi pendukung laporan induk', 'merge', 'bg-purple-100 text-purple-700'],
+            ['Dukungan', $supported, 'Laporan lain yang Anda dukung', 'users', 'bg-sky-100 text-sky-700'],
+        ] as [$label, $value, $hint, $icon, $color])
+            <div class="card">
+                <div class="card-body flex items-start gap-4">
+                    <span class="grid h-11 w-11 shrink-0 place-items-center rounded-xl {{ $color }}">
+                        <x-icon :name="$icon" class="h-5 w-5" />
+                    </span>
+                    <div>
+                        <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">{{ $label }}</p>
+                        <p class="mt-0.5 text-2xl font-black text-slate-900">{{ $value }}</p>
+                        <p class="mt-0.5 text-xs text-slate-400">{{ $hint }}</p>
+                    </div>
+                </div>
+            </div>
+        @endforeach
+    </div>
+
+    <div class="grid gap-6 xl:grid-cols-[1.6fr_1fr]">
+        <div class="card">
+            <div class="card-header">
+                <div>
+                    <h2 class="font-semibold text-slate-900">Laporan terbaru</h2>
+                    <p class="text-xs text-slate-500">Lima laporan terakhir yang Anda buat.</p>
+                </div>
+                <a href="{{ route('pelapor.reports.index') }}" class="btn-ghost btn-sm">Lihat semua</a>
             </div>
 
-            @if($recentReports->isEmpty())
-                <div class="p-10 text-center text-gray-500">
-                    <p class="text-sm">Anda belum memiliki laporan kerusakan fasilitas.</p>
+            @if($latest->isEmpty())
+                <div class="px-6 py-14 text-center">
+                    <span class="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-slate-100 text-slate-400">
+                        <x-icon name="photo" class="h-6 w-6" />
+                    </span>
+                    <p class="mt-4 font-semibold text-slate-700">Belum ada laporan</p>
+                    <p class="mt-1 text-sm text-slate-500">Mulai dengan membuat laporan kerusakan pertama Anda.</p>
+                    <a href="{{ route('pelapor.reports.create') }}" class="btn-primary btn-sm mt-5">Buat Laporan</a>
                 </div>
             @else
-                <div class="overflow-x-auto">
-                    <table class="w-full text-left border-collapse">
+                <div class="table-wrap">
+                    <table class="table-base">
                         <thead>
-                            <tr class="bg-gray-50 text-xs uppercase text-gray-500 border-b border-gray-100">
-                                <th class="px-6 py-3 font-medium">Kode Tiket</th>
-                                <th class="px-6 py-3 font-medium">Fasilitas & Lokasi</th>
-                                <th class="px-6 py-3 font-medium">Tanggal</th>
-                                <th class="px-6 py-3 font-medium">Status</th>
-                                <th class="px-6 py-3 font-medium text-right">Aksi</th>
+                            <tr>
+                                <th>Laporan</th>
+                                <th>Fasilitas</th>
+                                <th>Status</th>
+                                <th>Tanggal</th>
+                                <th></th>
                             </tr>
                         </thead>
-                        <tbody class="divide-y divide-gray-100 text-sm">
-                            @foreach($recentReports as $report)
-                                @php
-                                    $badgeColor = match($report->status) {
-                                        'pending'  => 'bg-amber-100 text-amber-700',
-                                        'diproses' => 'bg-blue-100 text-blue-700',
-                                        'selesai'  => 'bg-emerald-100 text-emerald-700',
-                                        'closed'   => 'bg-gray-100 text-gray-600',
-                                    };
-                                @endphp
-                                <tr class="hover:bg-gray-50 transition">
-                                    <td class="px-6 py-4 font-mono font-semibold text-gray-800">
-                                        {{ $report->ticket_code }}
+                        <tbody>
+                            @foreach($latest as $report)
+                                <tr class="hover:bg-slate-50">
+                                    <td>
+                                        <p class="font-mono text-xs font-semibold text-indigo-600">{{ $report->ticket_no }}</p>
+                                        <p class="mt-0.5 line-clamp-1 max-w-xs text-sm text-slate-600">{{ $report->description }}</p>
                                     </td>
-                                    <td class="px-6 py-4">
-                                        <div class="font-medium text-gray-800">{{ $report->facility->name }}</div>
-                                        <div class="text-xs text-gray-500">
-                                            {{ $report->facility->location->building_name }} - {{ $report->facility->location->room_name }}
-                                        </div>
+                                    <td class="text-sm text-slate-600">
+                                        {{ $report->facility?->name }}
+                                        <span class="block text-xs text-slate-400">{{ $report->facility?->location?->name }}</span>
                                     </td>
-                                    <td class="px-6 py-4 text-gray-500">
-                                        {{ $report->created_at->format('d M Y') }}
-                                    </td>
-                                    <td class="px-6 py-4">
-                                        <span class="px-2.5 py-1 text-xs font-semibold rounded-full capitalize {{ $badgeColor }}">
-                                            {{ $report->status }}
-                                        </span>
-                                    </td>
-                                    <td class="px-6 py-4 text-right space-x-2">
-                                        @if($report->status === 'selesai' && !$report->feedback)
-                                            <a href="#" class="text-xs font-semibold px-3 py-1.5 bg-emerald-600 text-white rounded-md hover:bg-emerald-700">
-                                                Beri Feedback
-                                            </a>
-                                        @endif
-                                        <a href="#" class="text-xs font-semibold text-blue-600 hover:underline">
-                                            Detail
-                                        </a>
+                                    <td><x-status-badge :status="$report->status" /></td>
+                                    <td class="whitespace-nowrap text-xs text-slate-500">{{ $report->created_at?->format('d M Y') }}</td>
+                                    <td class="text-right">
+                                        <a href="{{ route('pelapor.reports.show', $report) }}" class="btn-ghost btn-sm">Detail</a>
                                     </td>
                                 </tr>
                             @endforeach
@@ -105,5 +114,63 @@
             @endif
         </div>
 
+        <div class="space-y-6">
+            <div class="card">
+                <div class="card-header">
+                    <h2 class="font-semibold text-slate-900">Distribusi status</h2>
+                </div>
+                <div class="card-body space-y-4">
+                    @php($labels = [
+                        'pending' => 'Pending',
+                        'diproses' => 'Diproses',
+                        'selesai' => 'Selesai',
+                        'closed' => 'Closed',
+                        'digabung' => 'Digabung',
+                    ])
+                    @foreach($statusCounts as $status => $count)
+                        @php($percent = $total > 0 ? round(($count / $total) * 100) : 0)
+                        <div>
+                            <div class="flex items-center justify-between text-sm">
+                                <span class="text-slate-600">{{ $labels[$status] ?? $status }}</span>
+                                <span class="font-semibold text-slate-900">{{ $count }}</span>
+                            </div>
+                            <div class="mt-1.5 h-2 overflow-hidden rounded-full bg-slate-100">
+                                <div class="h-full rounded-full bg-indigo-500" style="width: {{ $percent }}%"></div>
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <h2 class="font-semibold text-slate-900">Laporan yang Anda dukung</h2>
+                </div>
+                <div class="card-body">
+                    @if($supportedReports->isEmpty())
+                        <p class="text-sm text-slate-500">
+                            Belum ada. Saat mengirim laporan yang mirip, Anda bisa memilih untuk menjadi pendukung
+                            laporan yang sudah ada.
+                        </p>
+                    @else
+                        <ul class="space-y-3">
+                            @foreach($supportedReports as $report)
+                                <li>
+                                    <a href="{{ route('pelapor.reports.show', $report) }}" class="block rounded-xl border border-slate-200 p-3 transition hover:border-indigo-300 hover:bg-indigo-50/40">
+                                        <div class="flex items-center justify-between gap-2">
+                                            <span class="font-mono text-[11px] font-semibold text-indigo-600">{{ $report->ticket_no }}</span>
+                                            <x-status-badge :status="$report->status" />
+                                        </div>
+                                        <p class="mt-1 line-clamp-2 text-sm text-slate-600">{{ $report->description }}</p>
+                                        <p class="mt-1 text-xs text-slate-400">{{ $report->facility?->shortLabel() }}</p>
+                                    </a>
+                                </li>
+                            @endforeach
+                        </ul>
+                    @endif
+                </div>
+            </div>
+        </div>
     </div>
-</x-app-layout>
+</div>
+@endsection
