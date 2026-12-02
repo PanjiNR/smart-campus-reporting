@@ -170,9 +170,14 @@ class ReportService
             $extension = pathinfo($pendingPath, PATHINFO_EXTENSION) ?: 'jpg';
             $finalPath = 'reports/'.now()->format('Y/m').'/'.Str::uuid().'.'.$extension;
 
-            if (! Storage::disk($disk)->move($pendingPath, $finalPath)) {
+            $storage = Storage::disk($disk);
+            $contents = $storage->get($pendingPath);
+
+            if ($contents === null || ! $storage->put($finalPath, $contents)) {
                 throw ValidationException::withMessages(['photo' => 'Foto gagal dipindahkan ke penyimpanan laporan.']);
             }
+
+            $storage->delete($pendingPath);
 
             $ticketNo = $this->nextTicketNumber();
             $report = Report::create([
