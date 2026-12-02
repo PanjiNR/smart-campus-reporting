@@ -1,35 +1,25 @@
 <?php
 
 use Illuminate\Database\Migrations\Migration;
-use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\Schema;
 
+/**
+ * Migrasi lama (tidak dipakai).
+ *
+ * Tabel `reports` sudah dibuat oleh
+ * 2026_01_01_000002_create_reports_table dengan skema final
+ * (`ticket_no`, `reporter_id`, `status`, `needs_review`, dst). Migrasi ini
+ * dulu membuat ulang tabel yang sama dan menyebabkan error "relation already
+ * exists". Dibuat no-op agar riwayat migrasi tetap aman.
+ */
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     */
     public function up(): void
-{
-    Schema::create('reports', function (Blueprint $table) {
-        $table->id();
-        $table->string('ticket_code')->unique(); // Contoh: LAP-2026-001
-        $table->foreignId('user_id')->constrained('users')->cascadeOnDelete();
-        $table->foreignId('facility_id')->constrained('facilities')->restrictOnDelete();
-        $table->text('description');
-        $table->string('photo_path')->nullable();
-        $table->enum('priority', ['rendah', 'sedang', 'tinggi', 'darurat'])->nullable();
-        $table->enum('status', ['pending', 'diproses', 'selesai', 'closed'])->default('pending');
-        $table->timestamp('completed_at')->nullable();
-        $table->timestamps();
-    });
-}
+    {
+        // Sengaja dikosongkan.
+    }
 
-    /**
-     * Reverse the migrations.
-     */
     public function down(): void
     {
-        Schema::dropIfExists('reports');
+        // Sengaja dikosongkan.
     }
 };

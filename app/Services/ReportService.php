@@ -78,9 +78,15 @@ class ReportService
         $description = self::normalizeDescription((string) $data['description']);
         $locationDetail = self::normalizeDescription((string) $data['location_detail']);
         $disk = config('filesystems.default');
-        $pendingPath = $photo->store('pending', $disk);
 
-        if (! $pendingPath) {
+        // Simpan langsung ke path final. Supabase S3 tidak mengembalikan XML ACL
+        // yang valid, sehingga Storage::move()/copy() gagal saat cek visibility.
+        // Menulis sekali ke tujuan akhir menghindari pemindahan tersebut.
+        $extension = strtolower((string) ($photo->extension() ?: 'jpg'));
+        $photoPath = 'reports/'.now()->format('Y/m').'/'.Str::uuid().'.'.$extension;
+        $storedPath = $photo->storeAs(dirname($photoPath), basename($photoPath), $disk);
+
+        if (! $storedPath) {
             throw ValidationException::withMessages(['photo' => 'Foto gagal diunggah. Silakan coba lagi.']);
         }
 
@@ -89,12 +95,12 @@ class ReportService
         try {
             $check = $this->duplicates->check($reporter, $facility, $description);
         } catch (Throwable $exception) {
-            Storage::disk($disk)->delete($pendingPath);
+            Storage::disk($disk)->delete($storedPath);
             throw $exception;
         }
 
         if ($check->isConfirmed()) {
-            Storage::disk($disk)->delete($pendingPath);
+            Storage::disk($disk)->delete($storedPath);
 
             $parent = $check->matchedReport ?? $check->candidates->first();
 
@@ -123,7 +129,7 @@ class ReportService
             facility: $facility,
             locationDetail: $locationDetail,
             description: $description,
-            pendingPath: $pendingPath,
+            photoPath: $storedPath,
             photoHash: $photoHash,
             idempotencyKey: $idempotencyKey,
             checkId: $check->checkId,
@@ -142,37 +148,27 @@ class ReportService
         Facility $facility,
         string $locationDetail,
         string $description,
-        string $pendingPath,
+        string $photoPath,
         string $photoHash,
         string $idempotencyKey,
         ?int $checkId,
         array $candidateIds,
         StatusCekAI $aiStatus,
     ): Report {
-        $disk = config('filesystems.default');
-
         return DB::transaction(function () use (
             $reporter,
             $facility,
             $locationDetail,
             $description,
-            $pendingPath,
+            $photoPath,
             $photoHash,
             $idempotencyKey,
             $checkId,
             $aiStatus,
-            $disk,
         ) {
             // Kunci per fasilitas. Di PostgreSQL memakai pg_advisory_xact_lock; SQLite
             // menserialisasi penulisan sehingga lock baris ini tetap menjaga konsistensi.
             Facility::whereKey($facility->id)->lockForUpdate()->first();
-
-            $extension = pathinfo($pendingPath, PATHINFO_EXTENSION) ?: 'jpg';
-            $finalPath = 'reports/'.now()->format('Y/m').'/'.Str::uuid().'.'.$extension;
-
-            if (! Storage::disk($disk)->move($pendingPath, $finalPath)) {
-                throw ValidationException::withMessages(['photo' => 'Foto gagal dipindahkan ke penyimpanan laporan.']);
-            }
 
             $ticketNo = $this->nextTicketNumber();
             $report = Report::create([
@@ -182,7 +178,7 @@ class ReportService
                 'priority_id' => null,
                 'location_detail' => $locationDetail,
                 'description' => $description,
-                'photo_path' => $finalPath,
+                'photo_path' => $photoPath,
                 'photo_sha256' => $photoHash,
                 'status' => StatusLaporan::Pending,
                 'idempotency_key' => $idempotencyKey,

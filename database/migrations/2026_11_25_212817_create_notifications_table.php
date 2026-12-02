@@ -1,31 +1,25 @@
 <?php
 
 use Illuminate\Database\Migrations\Migration;
-use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\Schema;
 
+/**
+ * Migrasi lama (tidak dipakai).
+ *
+ * Tabel `notifications` sudah dibuat oleh
+ * 2026_01_01_000003_create_report_workflow_tables dengan skema final
+ * (notifikasi in-app + antrean email). Migrasi ini dulu membuat ulang tabel
+ * yang sama (format Laravel Notifiable) dan menyebabkan error "relation
+ * already exists". Dibuat no-op agar riwayat migrasi tetap aman.
+ */
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     */
     public function up(): void
     {
-        Schema::create('notifications', function (Blueprint $table) {
-            $table->uuid('id')->primary();
-            $table->string('type');
-            $table->morphs('notifiable');
-            $table->text('data');
-            $table->timestamp('read_at')->nullable();
-            $table->timestamps();
-        });
+        // Sengaja dikosongkan.
     }
 
-    /**
-     * Reverse the migrations.
-     */
     public function down(): void
     {
-        Schema::dropIfExists('notifications');
+        // Sengaja dikosongkan.
     }
 };

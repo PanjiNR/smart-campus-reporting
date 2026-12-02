@@ -944,6 +944,43 @@ Jika paket Vercel membatasi frekuensi cron, gunakan GitHub Actions:
 
 ## 15. Menjalankan migrasi ke database produksi
 
+### 15.1 Cara termudah: Supabase SQL Editor
+
+Tidak perlu PHP atau Composer di komputer. Semua tabel, index, relasi, data
+awal (peran, prioritas, kategori, lokasi, fasilitas, akun), dan RLS sudah
+disediakan dalam satu file:
+
+```
+database/supabase_setup.sql
+```
+
+Langkahnya:
+
+1. Buka **Supabase Dashboard → SQL Editor → New query**.
+2. Copy seluruh isi `database/supabase_setup.sql`.
+3. Klik **RUN**. File ini aman dijalankan ulang (idempotent).
+4. Selesai. Lanjut mengisi Environment Variables di Vercel (bagian 14.2).
+
+Akun awal yang dibuat:
+
+| Peran | Username | Kata sandi |
+|---|---|---|
+| Superadmin | `superadmin` | `Superadmin123!` |
+| Petugas Sarpras | `sarpras` | `Password123!` |
+| Pelapor | `pelapor1` | `Password123!` |
+| Pelapor | `pelapor2` | `Password123!` |
+
+> **Penting:** segera ganti kata sandi setelah login pertama. Gunakan menu
+> **Superadmin → Kelola Akun → Ganti Kata Sandi**. Seeder memakai
+> `firstOrCreate`, jadi menjalankan ulang `UserSeeder` tidak akan mengubah
+> akun yang sudah ada.
+
+File SQL ini juga mengisi tabel `migrations`, sehingga bila nanti Anda
+menjalankan `php artisan migrate`, Laravel tidak mencoba membuat tabel yang
+sudah ada.
+
+### 15.2 Cara alternatif: `php artisan migrate`
+
 Jalankan dari lokal dengan kredensial Supabase **Session Mode (port 5432)**:
 
 ```powershell
@@ -992,6 +1029,7 @@ Alternatif: isi sementara `.env` dengan kredensial Supabase, jalankan `php artis
 | Data demo tidak muncul | `APP_DEMO_DATA=false` atau database sudah berisi laporan | Set `true` lalu `migrate:fresh --seed`. |
 | Login selalu gagal | Akun nonaktif / peran tidak valid | Cek `users.is_active` dan `role_id`. |
 | `Trying to access array offset` di seeder | Data master belum lengkap | Pastikan urutan seeder: Role → Priority → MasterData → User → Demo. |
+| `column ... does not exist` setelah deploy | Database Supabase masih memakai skema lama (`ticket_code`, `feedbacks`, `report_followers`) | Jalankan `database/supabase_setup.sql`; bila perlu gunakan blok reset di bagian bawah file itu. |
 
 Membersihkan cache saat perilaku aneh:
 

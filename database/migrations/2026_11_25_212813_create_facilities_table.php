@@ -1,30 +1,25 @@
 <?php
 
 use Illuminate\Database\Migrations\Migration;
-use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\Schema;
 
+/**
+ * Migrasi lama (tidak dipakai).
+ *
+ * Tabel `facilities` sudah dibuat oleh
+ * 2026_01_01_000001_create_master_data_tables dengan skema final
+ * (`category_id`, `location_id`, `name`, `is_active`). Migrasi ini dulu
+ * membuat ulang tabel yang sama dan menyebabkan error "relation already
+ * exists". Dibuat no-op agar riwayat migrasi tetap aman.
+ */
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     */
     public function up(): void
-{
-    Schema::create('facilities', function (Blueprint $table) {
-        $table->id();
-        $table->foreignId('location_id')->constrained('locations')->cascadeOnDelete();
-        $table->string('name');     // Contoh: Proyektor Epson, AC Daikin
-        $table->string('category'); // Contoh: Elektronik, Furniture, Sanitasi
-        $table->timestamps();
-    });
-}
+    {
+        // Sengaja dikosongkan.
+    }
 
-    /**
-     * Reverse the migrations.
-     */
     public function down(): void
     {
-        Schema::dropIfExists('facilities');
+        // Sengaja dikosongkan.
     }
 };

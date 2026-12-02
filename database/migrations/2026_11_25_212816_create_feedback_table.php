@@ -1,30 +1,24 @@
 <?php
 
 use Illuminate\Database\Migrations\Migration;
-use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\Schema;
 
+/**
+ * Migrasi lama (tidak dipakai).
+ *
+ * Tabel `feedback` sudah dibuat oleh
+ * 2026_01_01_000003_create_report_workflow_tables dengan skema final
+ * (`rating` + `review`). Migrasi ini dulu membuat tabel `feedbacks` (nama
+ * berbeda) sehingga menimbulkan tabel ganda. Dibuat no-op.
+ */
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     */
     public function up(): void
-{
-    Schema::create('feedbacks', function (Blueprint $table) {
-        $table->id();
-        $table->foreignId('report_id')->unique()->constrained('reports')->cascadeOnDelete();
-        $table->unsignedTinyInteger('rating'); // Nilai 1 - 5
-        $table->text('comment');
-        $table->timestamps();
-    });
-}
+    {
+        // Sengaja dikosongkan.
+    }
 
-    /**
-     * Reverse the migrations.
-     */
     public function down(): void
     {
-        Schema::dropIfExists('feedback');
+        // Sengaja dikosongkan.
     }
 };

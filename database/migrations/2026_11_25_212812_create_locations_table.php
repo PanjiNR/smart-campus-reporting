@@ -1,29 +1,25 @@
 <?php
 
 use Illuminate\Database\Migrations\Migration;
-use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\Schema;
 
+/**
+ * Migrasi lama (tidak dipakai).
+ *
+ * Tabel `locations` sudah dibuat oleh
+ * 2026_01_01_000001_create_master_data_tables dengan skema final
+ * (kolom `name` + `building`). Migrasi ini dulu membuat ulang tabel yang sama
+ * dan menyebabkan `php artisan migrate` gagal dengan error "relation already
+ * exists". Dibuat no-op agar riwayat migrasi tetap aman.
+ */
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     */
     public function up(): void
-{
-    Schema::create('locations', function (Blueprint $table) {
-        $table->id();
-        $table->string('building_name'); // Contoh: Gedung A
-        $table->string('room_name');     // Contoh: Lab Komputer 1
-        $table->timestamps();
-    });
-}
+    {
+        // Sengaja dikosongkan.
+    }
 
-    /**
-     * Reverse the migrations.
-     */
     public function down(): void
     {
-        Schema::dropIfExists('locations');
+        // Sengaja dikosongkan.
     }
 };
