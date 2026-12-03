@@ -58,8 +58,6 @@ return [
             'use_path_style_endpoint' => env('AWS_USE_PATH_STYLE_ENDPOINT', false),
             'throw' => false,
             'report' => false,
-            'request_checksum_calculation' => 'when_required',
-            'response_checksum_validation' => 'when_required',
         ],
 
         'supabase' => [
