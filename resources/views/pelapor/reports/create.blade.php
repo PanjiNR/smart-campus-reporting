@@ -77,24 +77,3 @@
     </form>
 </div>
 @endsection
-
-@push('scripts')
-<script>
-    document.addEventListener('DOMContentLoaded', () => {
-        const description = document.getElementById('description');
-        const counter = document.getElementById('desc-count');
-        const updateCounter = () => { if (counter) counter.textContent = description?.value.length ?? 0; };
-        description?.addEventListener('input', updateCounter);
-        updateCounter();
-
-        const form = document.getElementById('report-form');
-        const submit = document.getElementById('submit-button');
-        form?.addEventListener('submit', () => {
-            if (submit) {
-                submit.disabled = true;
-                submit.innerHTML = 'Memeriksa laporan…';
-            }
-        });
-    });
-</script>
-@endpush

@@ -25,16 +25,19 @@ class StatisticsService
         $statusCounts = collect(StatusLaporan::cases())
             ->mapWithKeys(fn (StatusLaporan $status) => [$status->value => $reports->where('status', $status)->count()]);
 
-        $duplicateQuery = DuplicateCheck::query()
+        $decisionCounts = DuplicateCheck::query()
             ->when($from, fn ($query) => $query->where('created_at', '>=', $from->copy()->startOfDay()))
             ->when($to, fn ($query) => $query->where('created_at', '<=', $to->copy()->endOfDay()))
             ->when($categoryId, fn ($query) => $query->whereHas('facility', fn ($inner) => $inner->where('category_id', $categoryId)))
-            ->when($locationId, fn ($query) => $query->whereHas('facility', fn ($inner) => $inner->where('location_id', $locationId)));
+            ->when($locationId, fn ($query) => $query->whereHas('facility', fn ($inner) => $inner->where('location_id', $locationId)))
+            ->selectRaw('decision, COUNT(*) as total')
+            ->groupBy('decision')
+            ->pluck('total', 'decision');
 
-        $duplicatesPrevented = (clone $duplicateQuery)->where('decision', HasilCek::DUPLIKAT_TERKONFIRMASI)->count();
-        $suspected = (clone $duplicateQuery)->where('decision', HasilCek::DUPLIKAT_DUGAAN)->count();
-        $aiFailed = (clone $duplicateQuery)->where('decision', HasilCek::CEK_AI_GAGAL)->count();
-        $totalChecks = (clone $duplicateQuery)->count();
+        $duplicatesPrevented = (int) ($decisionCounts[HasilCek::DUPLIKAT_TERKONFIRMASI->value] ?? 0);
+        $suspected = (int) ($decisionCounts[HasilCek::DUPLIKAT_DUGAAN->value] ?? 0);
+        $aiFailed = (int) ($decisionCounts[HasilCek::CEK_AI_GAGAL->value] ?? 0);
+        $totalChecks = (int) $decisionCounts->sum();
 
         $supporters = ReportSupporter::query()
             ->when($from, fn ($query) => $query->where('created_at', '>=', $from->copy()->startOfDay()))

@@ -3,14 +3,13 @@
 namespace App\Http\Controllers\Superadmin;
 
 use App\Http\Controllers\Controller;
-use App\Models\FacilityCategory;
-use App\Models\Location;
+use App\Services\MasterDataService;
 use App\Services\StatisticsService;
 use Illuminate\Http\Request;
 
 class DashboardController extends Controller
 {
-    public function __invoke(Request $request, StatisticsService $statistics)
+    public function __invoke(Request $request, StatisticsService $statistics, MasterDataService $master)
     {
         $from = $request->date('from');
         $to = $request->date('to');
@@ -19,8 +18,8 @@ class DashboardController extends Controller
 
         $stats = $statistics->summary($from, $to, $categoryId, $locationId);
 
-        $categories = FacilityCategory::orderBy('name')->get();
-        $locations = Location::orderBy('name')->get();
+        $categories = $master->categories();
+        $locations = $master->locations();
 
         $charts = [
             'months' => $stats['per_month'],

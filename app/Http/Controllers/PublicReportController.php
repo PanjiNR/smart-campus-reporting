@@ -3,16 +3,18 @@
 namespace App\Http\Controllers;
 
 use App\Enums\StatusLaporan;
-use App\Models\FacilityCategory;
 use App\Models\Report;
+use App\Services\MasterDataService;
 use App\Services\ReportService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 
 class PublicReportController extends Controller
 {
-    public function __construct(private readonly ReportService $reports)
-    {
+    public function __construct(
+        private readonly ReportService $reports,
+        private readonly MasterDataService $master,
+    ) {
     }
 
     public function index(Request $request)
@@ -52,15 +54,24 @@ class PublicReportController extends Controller
         }
 
         $items = $query->latest('id')->paginate(12)->withQueryString();
-        $categories = FacilityCategory::query()->orderBy('name')->get();
+        $categories = $this->master->categories();
+
+        $rawCounts = Report::query()
+            ->selectRaw(
+                'SUM(CASE WHEN status IN (?, ?) THEN 1 ELSE 0 END) as aktif_count, '.
+                'SUM(CASE WHEN status IN (?, ?) THEN 1 ELSE 0 END) as selesai_count',
+                [
+                    StatusLaporan::Pending->value,
+                    StatusLaporan::Diproses->value,
+                    StatusLaporan::Selesai->value,
+                    StatusLaporan::Closed->value,
+                ],
+            )
+            ->first();
 
         $counts = [
-            'aktif' => Report::query()
-                ->whereIn('status', [StatusLaporan::Pending->value, StatusLaporan::Diproses->value])
-                ->count(),
-            'selesai' => Report::query()
-                ->whereIn('status', [StatusLaporan::Selesai->value, StatusLaporan::Closed->value])
-                ->count(),
+            'aktif' => (int) ($rawCounts->aktif_count ?? 0),
+            'selesai' => (int) ($rawCounts->selesai_count ?? 0),
         ];
 
         return view('public.reports.index', compact('items', 'categories', 'status', 'counts'));

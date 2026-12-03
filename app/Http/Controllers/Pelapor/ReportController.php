@@ -8,14 +8,17 @@ use App\Http\Requests\FeedbackRequest;
 use App\Http\Requests\StoreReportRequest;
 use App\Http\Requests\SupportReportRequest;
 use App\Models\Report;
+use App\Services\MasterDataService;
 use App\Services\ReportService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 
 class ReportController extends Controller
 {
-    public function __construct(private readonly ReportService $reports)
-    {
+    public function __construct(
+        private readonly ReportService $reports,
+        private readonly MasterDataService $master,
+    ) {
     }
 
     public function index(Request $request)
@@ -55,7 +58,7 @@ class ReportController extends Controller
         }
 
         $items = $query->latest()->paginate(10)->withQueryString();
-        $facilities = \App\Models\Facility::with('location')->orderBy('name')->get();
+        $facilities = $this->master->facilitiesWithLocation();
 
         return view('pelapor.reports.index', compact('items', 'facilities'));
     }
@@ -64,12 +67,7 @@ class ReportController extends Controller
     {
         session()->forget('duplicate_result');
 
-        $facilities = \App\Models\Facility::query()
-            ->with(['category', 'location'])
-            ->where('is_active', true)
-            ->whereHas('location')
-            ->get()
-            ->sortBy(fn ($facility) => ($facility->category?->name ?? '').' '.$facility->location?->name.' '.$facility->name);
+        $facilities = $this->master->activeFacilitiesForReport();
 
         $grouped = $facilities->groupBy(fn ($facility) => $facility->category?->name ?? 'Lainnya');
 

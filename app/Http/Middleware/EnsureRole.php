@@ -29,7 +29,8 @@ class EnsureRole
             ]);
         }
 
-        if (! $user->role || ! in_array($user->role->name, $roles, true)) {
+        $roleName = $user->roleName();
+        if (! $roleName || ! in_array($roleName, $roles, true)) {
             abort(403, 'Anda tidak memiliki akses ke halaman ini.');
         }
 

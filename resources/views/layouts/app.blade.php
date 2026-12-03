@@ -10,6 +10,9 @@
 <body class="min-h-full">
 @php($user = auth()->user())
 @php($role = $user?->roleEnum())
+@php($unreadCount = $user ? app(\App\Services\NotificationService::class)->unreadCount($user) : 0)
+
+<div id="app-nav-progress" class="pointer-events-none fixed inset-x-0 top-0 z-50 h-0.5 origin-left scale-x-0 bg-indigo-500 opacity-0 transition-all duration-200"></div>
 
 <div class="min-h-screen lg:flex">
     <div id="sidebar-overlay" class="fixed inset-0 z-30 hidden bg-slate-900/60 backdrop-blur-sm lg:hidden"></div>
@@ -72,9 +75,7 @@
 
             <a href="{{ route('notifications.index') }}" class="nav-link {{ request()->routeIs('notifications.*') ? 'nav-link-active' : '' }}">
                 <x-icon name="bell" /> Notifikasi
-                @if($user && $user->appNotifications()->whereNull('read_at')->count() > 0)
-                    <span class="ml-auto rounded-full bg-rose-500 px-2 py-0.5 text-[10px] font-bold">{{ $user->appNotifications()->whereNull('read_at')->count() }}</span>
-                @endif
+                <span id="sidebar-notification-badge" class="ml-auto rounded-full bg-rose-500 px-2 py-0.5 text-[10px] font-bold {{ $unreadCount > 0 ? '' : 'hidden' }}">{{ $unreadCount }}</span>
             </a>
         </nav>
 
@@ -102,7 +103,7 @@
                     <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
                 </button>
 
-                <div class="min-w-0 flex-1">
+                <div id="app-header-meta" class="min-w-0 flex-1">
                     <h1 class="truncate text-lg font-bold text-slate-900">@yield('title', 'Dashboard')</h1>
                     @hasSection('subtitle')
                         <p class="truncate text-xs text-slate-500">@yield('subtitle')</p>
@@ -112,16 +113,18 @@
                 <div id="notification-wrap" class="relative">
                     <button id="notification-bell" type="button" class="relative rounded-xl border border-slate-200 p-2 text-slate-600 hover:bg-slate-50" aria-label="Notifikasi">
                         <x-icon name="bell" />
-                        <span id="notification-badge" class="absolute -right-1 -top-1 hidden min-w-[18px] rounded-full bg-rose-500 px-1 text-[10px] font-bold leading-[18px] text-white">0</span>
+                        <span id="notification-badge" class="absolute -right-1 -top-1 {{ $unreadCount > 0 ? '' : 'hidden' }} min-w-[18px] rounded-full bg-rose-500 px-1 text-[10px] font-bold leading-[18px] text-white">{{ $unreadCount > 9 ? '9+' : $unreadCount }}</span>
                     </button>
                     <div id="notification-dropdown" class="absolute right-0 mt-2 hidden w-80 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl"></div>
                 </div>
 
-                @yield('actions')
+                <div id="app-header-actions" class="flex items-center gap-2">
+                    @yield('actions')
+                </div>
             </div>
         </header>
 
-        <main class="flex-1 px-4 py-6 sm:px-6 lg:px-8">
+        <main id="app-main" class="flex-1 px-4 py-6 sm:px-6 lg:px-8 transition-opacity duration-150">
             @include('partials.flash')
             @yield('content')
         </main>

@@ -8,13 +8,16 @@ use App\Http\Requests\UpdatePriorityRequest;
 use App\Http\Requests\UpdateStatusRequest;
 use App\Models\Priority;
 use App\Models\Report;
+use App\Services\MasterDataService;
 use App\Services\ReportService;
 use Illuminate\Http\Request;
 
 class ReportController extends Controller
 {
-    public function __construct(private readonly ReportService $reports)
-    {
+    public function __construct(
+        private readonly ReportService $reports,
+        private readonly MasterDataService $master,
+    ) {
     }
 
     public function index(Request $request)
@@ -57,8 +60,8 @@ class ReportController extends Controller
         }
 
         $items = $query->latest()->paginate(12)->withQueryString();
-        $priorities = Priority::orderBy('weight')->get();
-        $facilities = \App\Models\Facility::with('location')->orderBy('name')->get();
+        $priorities = $this->master->priorities();
+        $facilities = $this->master->facilitiesWithLocation();
 
         return view('sarpras.reports.index', compact('items', 'priorities', 'facilities'));
     }
@@ -79,7 +82,7 @@ class ReportController extends Controller
             'mergedReports',
         ]);
 
-        $priorities = Priority::orderBy('weight')->get();
+        $priorities = $this->master->priorities();
         $nextStatuses = collect($report->status->allowedNextStatuses())
             ->reject(fn (StatusLaporan $status) => in_array($status, [StatusLaporan::Digabung, StatusLaporan::Closed], true))
             ->values();

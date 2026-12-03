@@ -7,6 +7,7 @@ use App\Enums\StatusLaporan;
 use App\Models\Notification;
 use App\Models\Report;
 use App\Models\User;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Throwable;
@@ -23,7 +24,7 @@ class NotificationService
     ): Notification {
         $userId = $user instanceof User ? $user->id : $user;
 
-        return Notification::create([
+        $notification = Notification::create([
             'user_id' => $userId,
             'report_id' => $report?->id,
             'type' => $type,
@@ -34,6 +35,10 @@ class NotificationService
             'next_retry_at' => now(),
             'created_at' => now(),
         ]);
+
+        Cache::forget("notifications.unread.{$userId}");
+
+        return $notification;
     }
 
     public function toRole(RoleNama $role, string $type, string $title, string $body, ?Report $report = null): int
@@ -136,7 +141,11 @@ class NotificationService
 
     public function unreadCount(User $user): int
     {
-        return Notification::where('user_id', $user->id)->whereNull('read_at')->count();
+        return (int) Cache::remember(
+            "notifications.unread.{$user->id}",
+            30,
+            fn () => Notification::where('user_id', $user->id)->whereNull('read_at')->count(),
+        );
     }
 
     public function poll(User $user): array
@@ -165,12 +174,17 @@ class NotificationService
         }
 
         $notification->update(['read_at' => now()]);
+        Cache::forget("notifications.unread.{$user->id}");
     }
 
     public function markAllRead(User $user): int
     {
-        return Notification::where('user_id', $user->id)
+        $updated = Notification::where('user_id', $user->id)
             ->whereNull('read_at')
             ->update(['read_at' => now()]);
+
+        Cache::forget("notifications.unread.{$user->id}");
+
+        return $updated;
     }
 }

@@ -6,23 +6,37 @@ use App\Enums\StatusLaporan;
 use App\Http\Controllers\Controller;
 use App\Models\Report;
 use App\Models\ReportSupporter;
+use App\Services\NotificationService;
 use Illuminate\Http\Request;
 
 class DashboardController extends Controller
 {
-    public function __invoke(Request $request)
+    public function __invoke(Request $request, NotificationService $notifications)
     {
         $user = $request->user();
 
-        $reports = Report::query()->where('reporter_id', $user->id);
+        $rawCounts = Report::query()
+            ->where('reporter_id', $user->id)
+            ->selectRaw('status, COUNT(*) as total')
+            ->groupBy('status')
+            ->pluck('total', 'status');
 
-        $total = (clone $reports)->count();
-        $active = (clone $reports)->active()->count();
-        $resolved = (clone $reports)->whereIn('status', [StatusLaporan::Selesai, StatusLaporan::Closed])->count();
-        $merged = (clone $reports)->where('status', StatusLaporan::Digabung)->count();
+        $statusCounts = collect(StatusLaporan::cases())
+            ->mapWithKeys(fn (StatusLaporan $status) => [
+                $status->value => (int) ($rawCounts[$status->value] ?? 0),
+            ]);
+
+        $total = $statusCounts->sum();
+        $active = ($statusCounts[StatusLaporan::Pending->value] ?? 0)
+            + ($statusCounts[StatusLaporan::Diproses->value] ?? 0);
+        $resolved = ($statusCounts[StatusLaporan::Selesai->value] ?? 0)
+            + ($statusCounts[StatusLaporan::Closed->value] ?? 0);
+        $merged = $statusCounts[StatusLaporan::Digabung->value] ?? 0;
+
         $supported = ReportSupporter::where('user_id', $user->id)->count();
 
-        $latest = (clone $reports)
+        $latest = Report::query()
+            ->where('reporter_id', $user->id)
             ->with(['facility.location', 'priority', 'feedback'])
             ->latest()
             ->limit(5)
@@ -35,12 +49,7 @@ class DashboardController extends Controller
             ->limit(4)
             ->get();
 
-        $statusCounts = collect(StatusLaporan::cases())
-            ->mapWithKeys(fn (StatusLaporan $status) => [
-                $status->value => (clone $reports)->where('status', $status)->count(),
-            ]);
-
-        $unread = $user->appNotifications()->whereNull('read_at')->count();
+        $unread = $notifications->unreadCount($user);
 
         return view('pelapor.dashboard', compact(
             'user',

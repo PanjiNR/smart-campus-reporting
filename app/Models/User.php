@@ -78,9 +78,18 @@ class User extends Authenticatable
         return $this->hasMany(Feedback::class, 'user_id');
     }
 
+    public function roleName(): ?string
+    {
+        if ($this->relationLoaded('role')) {
+            return $this->role?->name;
+        }
+
+        return Role::nameForId($this->role_id);
+    }
+
     public function roleEnum(): ?RoleNama
     {
-        $name = $this->role?->name;
+        $name = $this->roleName();
 
         return $name ? RoleNama::tryFrom($name) : null;
     }
@@ -89,7 +98,7 @@ class User extends Authenticatable
     {
         $target = $role instanceof RoleNama ? $role->value : $role;
 
-        return $this->role?->name === $target;
+        return $this->roleName() === $target;
     }
 
     public function isPelapor(): bool

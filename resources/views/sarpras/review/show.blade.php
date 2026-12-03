@@ -121,26 +121,3 @@
     </div>
 </div>
 @endsection
-
-@push('scripts')
-<script>
-    document.addEventListener('DOMContentLoaded', () => {
-        const form = document.getElementById('decision-form');
-        const merge = document.getElementById('merge-button');
-        const confirm = document.getElementById('confirm-merge');
-
-        form?.addEventListener('submit', (event) => {
-            if (event.submitter?.value === 'merge' && confirm && !confirm.checked) {
-                event.preventDefault();
-                confirm.reportValidity();
-                confirm.focus();
-                return;
-            }
-            if (event.submitter) {
-                event.submitter.disabled = true;
-                event.submitter.textContent = 'Menyimpan keputusan…';
-            }
-        });
-    });
-</script>
-@endpush

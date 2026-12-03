@@ -5,12 +5,12 @@ namespace App\Http\Controllers\Superadmin;
 use App\Enums\HasilCek;
 use App\Http\Controllers\Controller;
 use App\Models\DuplicateCheck;
-use App\Models\Facility;
+use App\Services\MasterDataService;
 use Illuminate\Http\Request;
 
 class DuplicateCheckController extends Controller
 {
-    public function index(Request $request)
+    public function index(Request $request, MasterDataService $master)
     {
         $query = DuplicateCheck::query()
             ->with(['user', 'facility.location', 'report', 'matchedReport']);
@@ -39,13 +39,18 @@ class DuplicateCheckController extends Controller
         }
 
         $items = $query->latest('id')->paginate(20)->withQueryString();
-        $facilities = Facility::with('location')->orderBy('name')->get();
+        $facilities = $master->facilitiesWithLocation();
+
+        $decisionCounts = DuplicateCheck::query()
+            ->selectRaw('decision, COUNT(*) as total')
+            ->groupBy('decision')
+            ->pluck('total', 'decision');
 
         $summary = [
-            'total' => DuplicateCheck::count(),
-            'confirmed' => DuplicateCheck::where('decision', HasilCek::DUPLIKAT_TERKONFIRMASI)->count(),
-            'suspected' => DuplicateCheck::where('decision', HasilCek::DUPLIKAT_DUGAAN)->count(),
-            'failed' => DuplicateCheck::where('decision', HasilCek::CEK_AI_GAGAL)->count(),
+            'total' => (int) $decisionCounts->sum(),
+            'confirmed' => (int) ($decisionCounts[HasilCek::DUPLIKAT_TERKONFIRMASI->value] ?? 0),
+            'suspected' => (int) ($decisionCounts[HasilCek::DUPLIKAT_DUGAAN->value] ?? 0),
+            'failed' => (int) ($decisionCounts[HasilCek::CEK_AI_GAGAL->value] ?? 0),
         ];
 
         return view('superadmin.duplicate-checks.index', compact('items', 'facilities', 'summary'));
